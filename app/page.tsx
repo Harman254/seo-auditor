@@ -1,65 +1,116 @@
-import Image from "next/image";
+"use client";
+import { useState } from "react";
+import { HeroSection } from "./components/HeroSection";
+import { ScorePreview } from "./components/ScorePreview";
+import { HowItWorks } from "./components/HowItWorks";
+import { WhatWeCheck } from "./components/WhatWeCheck";
+import { ExampleIssues } from "./components/ExampleIssues";
+import { ExportSection } from "./ExportSection";
+import { ProTeaser } from "./components/ProTeaser";
+import { Footer } from "./components/Footer";
+import { AuditResults } from "./components/AuditResults";
+import { Paywall } from "./components/Paywall";
+import { fetchAuditData, type AuditData } from "@/lib/audit-api";
+import { Loader2, AlertCircle, RefreshCw } from "lucide-react";
+import { Button } from "./components/ui/button";
 
-export default function Home() {
+const Index = () => {
+  const [showResults, setShowResults] = useState(false);
+  const [showPaywall, setShowPaywall] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [auditUrl, setAuditUrl] = useState("");
+  const [auditData, setAuditData] = useState<AuditData | null>(null);
+
+  const handleAuditStart = async (url: string) => {
+    setAuditUrl(url);
+    setIsLoading(true);
+    setShowResults(false);
+    setShowPaywall(false);
+    setError(null);
+    
+    try {
+      const data = await fetchAuditData(url);
+      setAuditData(data);
+      setShowResults(true);
+      
+      // Smooth scroll to results
+      setTimeout(() => {
+        const resultsElement = document.getElementById("audit-results");
+        if (resultsElement) {
+          resultsElement.scrollIntoView({ behavior: "smooth" });
+        }
+      }, 100);
+    } catch (err: any) {
+      // Check if it's a paywall error
+      if (err.code === "LIMIT_REACHED") {
+        setShowPaywall(true);
+      } else {
+        const message = err.message || "Failed to analyze website";
+        setError(message);
+      }
+      console.error("Audit failed:", err);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <main className="min-h-screen bg-background">
+      <HeroSection onAuditStart={handleAuditStart} />
+      
+      {isLoading && (
+        <div className="py-20 flex flex-col items-center justify-center gap-4 bg-secondary/5 border-y border-border/30">
+          <Loader2 className="w-10 h-10 text-primary animate-spin" />
+          <div className="text-center">
+            <p className="font-medium">Analyzing {auditUrl}</p>
+            <p className="text-sm text-muted-foreground animate-pulse mt-1">
+              Fetching website data and running AI analysis...
+            </p>
+          </div>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
+      )}
+
+      {showPaywall && <Paywall />}
+
+      {error && !showPaywall && (
+        <div className="py-16 flex flex-col items-center justify-center gap-4 bg-destructive/5 border-y border-destructive/20">
+          <AlertCircle className="w-10 h-10 text-destructive" />
+          <div className="text-center max-w-md">
+            <p className="font-medium text-destructive">Analysis Failed</p>
+            <p className="text-sm text-muted-foreground mt-1">{error}</p>
+          </div>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={() => handleAuditStart(auditUrl)}
+            className="gap-2 mt-2"
           >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+            <RefreshCw className="w-4 h-4" />
+            Try Again
+          </Button>
         </div>
-      </main>
-    </div>
+      )}
+
+      {showResults && auditData && (
+        <div id="audit-results" className="scroll-mt-16">
+          <AuditResults 
+            onBack={() => setShowResults(false)} 
+            url={auditUrl} 
+            data={auditData}
+          />
+        </div>
+      )}
+
+      <ScorePreview />
+      <HowItWorks />
+      <WhatWeCheck />
+      <ExampleIssues />
+      <ExportSection />
+      <ProTeaser />
+      <Footer />
+    </main>
   );
-}
+};
+
+export default Index;
